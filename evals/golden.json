@@ -1,0 +1,18 @@
+[
+  {"question": "How many cases were reported in total?",
+   "sql": "SELECT COUNT(*) FROM cases"},
+  {"question": "How many cases does each region have?",
+   "sql": "SELECT r.name, COUNT(*) FROM cases c JOIN regions r ON r.region_id = c.region_id GROUP BY r.name"},
+  {"question": "Which disease has the most hospitalizations?",
+   "sql": "SELECT d.name FROM cases c JOIN diseases d ON d.disease_id = c.disease_id GROUP BY d.name ORDER BY SUM(c.hospitalized) DESC LIMIT 1"},
+  {"question": "What is the hospitalization rate in percent for each disease?",
+   "sql": "SELECT d.name, ROUND(100.0 * SUM(c.hospitalized) / COUNT(*), 2) FROM cases c JOIN diseases d ON d.disease_id = c.disease_id GROUP BY d.name"},
+  {"question": "How many deceased cases were in the 60+ age group?",
+   "sql": "SELECT COUNT(*) FROM cases WHERE outcome = 'deceased' AND age_group = '60+'"},
+  {"question": "What is the dengue incidence per 100k people in each region?",
+   "sql": "SELECT r.name, ROUND(COUNT(*) * 100000.0 / r.population, 2) FROM cases c JOIN regions r ON r.region_id = c.region_id JOIN diseases d ON d.disease_id = c.disease_id WHERE d.name = 'Dengue' GROUP BY r.name, r.population"},
+  {"question": "How many influenza cases were reported in March 2025?",
+   "sql": "SELECT COUNT(*) FROM cases c JOIN diseases d ON d.disease_id = c.disease_id WHERE d.name = 'Influenza' AND c.report_date BETWEEN '2025-03-01' AND '2025-03-31'"},
+  {"question": "Which category of disease has the most cases?",
+   "sql": "SELECT d.category FROM cases c JOIN diseases d ON d.disease_id = c.disease_id GROUP BY d.category ORDER BY COUNT(*) DESC LIMIT 1"}
+]

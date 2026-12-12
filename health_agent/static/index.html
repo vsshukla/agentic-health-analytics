@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Health Analytics</title>
+<style>
+:root{--bg:#0a0f1e;--card:#111831;--line:#223058;--text:#e7ecf7;--muted:#93a1bf;--accent:#6d8bff;--ok:#2dd4a7;--warn:#f5b84b}
+*{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:32px 20px}h1{margin:0;font-size:26px}.sub{color:var(--muted);margin:6px 0 20px}
+form{display:flex;gap:8px}input{flex:1;padding:13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px}
+button{padding:12px 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+.chips{margin:12px 0 22px}.chips button{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:400;font-size:13px;padding:6px 10px;margin:0 6px 6px 0}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:16px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.step{font-size:13px;padding:7px 0;border-bottom:1px dashed var(--line)}.step b{color:var(--ok)}
+pre{white-space:pre-wrap;background:#070b16;padding:12px;border-radius:8px;color:var(--ok);font-size:13px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}.bar span{width:120px;color:var(--muted)}.bar i{display:block;height:14px;background:var(--accent);border-radius:4px}
+.approve{border-color:var(--warn)}.approve button.no{background:#3a2430}ul{margin:6px 0 0;padding-left:18px}
+.followups button{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:400;font-size:13px;margin:4px 6px 0 0;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Agentic Health Analytics</h1>
+<p class="sub">LangGraph agents · governed MCP data server · human-in-the-loop for patient-level data. Synthetic data only.</p>
+<form id="f"><input id="q" placeholder="Ask about 2025 cases, diseases and regions…" required><button>Ask</button></form>
+<div class="chips" id="chips"></div>
+<div class="grid">
+  <div><div class="card"><h3>Agent trace (live)</h3><div id="trace" class="muted">Waiting for a question…</div></div></div>
+  <div id="out"></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);let thread=null;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+["Which region had the highest dengue hospitalization rate?","Incidence per 100k by disease and region","Monthly influenza cases for the 60+ age group","What does case fatality rate mean?","List the deceased tuberculosis cases"]
+ .forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=()=>{$('q').value=s;$('f').requestSubmit()};$('chips').appendChild(b)});
+function step(m){$('trace').insertAdjacentHTML('beforeend',`<div class="step">${esc(m).replace(/^(\w+):/,'<b>$1</b>:')}</div>`)}
+function chart(r){if(!r||r.columns.length<2)return'';const v=r.rows.map(x=>+x[x.length-1]).filter(n=>!isNaN(n));if(!v.length)return'';const m=Math.max(...v)||1;
+ return r.rows.slice(0,12).map(x=>`<div class="bar"><span>${esc(x.slice(0,-1).join(' · '))}</span><i style="width:${(+x[x.length-1]/m*100*0.6).toFixed(1)}%"></i>${esc(x[x.length-1])}</div>`).join('')}
+function render(a){
+ if(a.status==='needs_approval'){return approval(a.approval)}
+ let h=`<div class="card"><h3>Answer · ${esc(a.status)}</h3><p>${esc(a.summary)}</p>${(a.key_findings||[]).length?'<ul>'+a.key_findings.map(k=>`<li>${esc(k)}</li>`).join('')+'</ul>':''}</div>`;
+ if(a.result){h+=`<div class="card"><h3>Chart</h3>${chart(a.result)||'<span class="sub">Table view</span>'}</div>`;
+  h+=`<div class="card"><h3>SQL · attempts ${a.attempts}</h3><pre>${esc(a.sql)}</pre></div>`;
+  h+=`<div class="card"><h3>Data · ${a.result.row_count} rows</h3><table><tr>${a.result.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${a.result.rows.slice(0,25).map(r=>'<tr>'+r.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')}</table></div>`}
+ if((a.follow_up_questions||[]).length)h+=`<div class="card followups"><h3>Ask next</h3>${a.follow_up_questions.map(q=>`<button onclick="$('q').value=this.textContent;$('f').requestSubmit()">${esc(q)}</button>`).join('')}</div>`;
+ $('out').innerHTML=h}
+function approval(p){$('out').innerHTML=`<div class="card approve"><h3>Human approval required</h3><p>${esc(p.reason)}</p><pre>${esc(p.sql)}</pre><p><button onclick="resume(true)">Approve</button> <button class="no" onclick="resume(false)">Reject</button></p></div>`}
+async function resume(ok){step(`human_review: ${ok?'approved':'rejected'} in UI`);const r=await fetch(`/v1/threads/${thread}/resume`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({approved:ok})});render(await r.json())}
+$('f').onsubmit=async e=>{e.preventDefault();$('trace').innerHTML='';$('out').innerHTML='<div class="card sub">Agents are working…</div>';
+ const r=await fetch('/v1/ask/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:$('q').value,thread_id:thread})});
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+ for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.search(/\r?\n\r?\n/))>=0){const blk=buf.slice(0,i);buf=buf.slice(i).replace(/^\r?\n\r?\n/,'');
+   let ev='message',data='';blk.split(/\r?\n/).forEach(l=>{if(l.startsWith('event:'))ev=l.slice(6).trim();else if(l.startsWith('data:'))data+=l.slice(5).trim()});
+   if(!data)continue;const d=JSON.parse(data);
+   if(ev==='thread')thread=d.thread_id;else if(ev==='step')step(d.message);else if(ev==='approval'){step('guard: paused for human approval');approval(d)}else if(ev==='answer')render(d)}}};
+</script>
+</body>
+</html>
